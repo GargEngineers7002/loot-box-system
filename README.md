@@ -8,8 +8,82 @@ Build a **loot box system** where players can purchase loot boxes using fungible
 |-----------|-------|
 | **Domain** | Gaming / NFTs |
 | **Difficulty** | Medium |
-| **Time** | 48 Hours |
 | **Language** | Sui Move |
+
+---
+
+## ✅ Implementation Status
+
+**All requirements implemented + bonus features.** 16 unit tests passing.
+
+| Requirement | Status |
+|-------------|--------|
+| init_game | ✅ |
+| purchase_loot_box | ✅ |
+| open_loot_box (entry) | ✅ |
+| get_item_stats | ✅ |
+| transfer_item | ✅ |
+| burn_item | ✅ |
+| update_rarity_weights | ✅ |
+| **Bonus: Pity System** | ✅ 30 opens → Legendary |
+| **Bonus: Admin Price Update** | ✅ |
+| **Bonus: Treasury Withdrawal** | ✅ |
+| **Bonus: Global Stats & Pity Count** | ✅ |
+| **Bonus: 5 Event Types** | ✅ |
+
+```bash
+sui move build && sui move test
+# Test result: OK. Total tests: 16; passed: 16; failed: 0
+```
+
+See **[SUBMISSION.md](./SUBMISSION.md)** for full API reference and submission details.
+
+---
+
+## 🏗️ Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         LOOT BOX SYSTEM ARCHITECTURE                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+  ┌──────────┐     init_game()      ┌─────────────────┐     ┌─────────────┐
+  │  Admin   │ ──────────────────► │   GameConfig    │     │  AdminCap   │
+  │ (Deployer)│                     │  (Shared Object)│     │  (Owned)    │
+  └──────────┘                      │ • Rarity weights│     └──────┬──────┘
+                                    │ • Price, Treasury          │
+                                    │ • GameStats, PityCounters  │
+                                    └──────────┬─────────────────┘
+                                               │
+         ┌────────────────────────────────────┼────────────────────────────────────┐
+         │                                    │                                    │
+         ▼                                    ▼                                    ▼
+  ┌──────────────┐                    ┌──────────────┐                    ┌──────────────┐
+  │   Player     │   purchase_loot_box │   LootBox    │   open_loot_box    │  GameItem    │
+  │   (Pays SUI) │ ─────────────────►│   (Owned)    │ ─────────────────► │   (NFT)     │
+  └──────────────┘                    └──────────────┘                    └──────┬───────┘
+         │                                    │                                    │
+         │                                    │  sui::random (0x8)                  │
+         │                                    │  Pity system (30 → Legendary)       │
+         │                                    │                                    │
+         ▼                                    ▼                                    ▼
+  ┌──────────────┐                    ┌──────────────┐                    ┌──────────────┐
+  │   Treasury   │                    │   Burned     │                    │ transfer_item│
+  │   (Balance)  │                    │   (deleted)  │                    │ burn_item    │
+  └──────────────┘                    └──────────────┘                    └──────────────┘
+
+  Events: LootBoxPurchased | LootBoxOpened | RarityWeightsUpdated | PriceUpdated | TreasuryWithdrawn
+```
+
+---
+
+## 🔐 Security Design
+
+- **`open_loot_box` is marked `entry`** – Prevents reroll attacks; random values cannot be inspected before commitment
+- **RandomGenerator created inside the function** – Never passed as argument; follows Sui randomness best practices
+- **Admin operations require AdminCap** – Capability-based access control for privileged functions
+- **Treasury uses `Balance<T>`** – Gas-efficient accounting; no unnecessary Coin wrapping
+- **Pity counters use dynamic fields** – Per-user state on GameConfig; prevents shared-state attacks
 
 ---
 

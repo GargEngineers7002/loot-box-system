@@ -4,3 +4,6 @@ traces/*
 .coverage*
 
 .vscode
+
+# Binaries (exclude from submission for clean repo)
+sui-bin/
