@@ -4,10 +4,9 @@
 #[test_only]
 module loot_box::loot_box_tests {
     use sui::test_scenario::{Self as ts, Scenario};
-    use sui::coin::{Self, Coin};
+    use sui::coin::Coin;
     use sui::sui::SUI;
-    use sui::random::{Self, Random};
-    use sui::test_utils;
+    use sui::random::Random;
     use loot_box::loot_box::{Self, GameConfig, AdminCap, LootBox, GameItem};
 
     // ===== Test Constants =====
@@ -26,7 +25,7 @@ module loot_box::loot_box_tests {
 
     /// Create a test coin with specified amount
     fun mint_test_coin(scenario: &mut Scenario, amount: u64): Coin<SUI> {
-        coin::mint_for_testing<SUI>(amount, ts::ctx(scenario))
+        sui::coin::mint_for_testing<SUI>(amount, ts::ctx(scenario))
     }
 
     // ===== Test Cases =====
@@ -77,7 +76,7 @@ module loot_box::loot_box_tests {
         // In this architecture, purchase returns the object directly, 
         // so we must transfer it or destroy it to end the test. 
         // Let's transfer it to the player to simulate ownership
-        transfer::public_transfer(loot_box, PLAYER1);
+        sui::transfer::public_transfer(loot_box, PLAYER1);
         
         ts::return_shared(config);
         
@@ -103,7 +102,7 @@ module loot_box::loot_box_tests {
         let loot_box = loot_box::purchase_loot_box(&mut config, payment, ts::ctx(&mut scenario));
         
         // Cleanup (unreachable if test passes)
-        transfer::public_transfer(loot_box, PLAYER1);
+        sui::transfer::public_transfer(loot_box, PLAYER1);
         ts::return_shared(config);
         ts::end(scenario);
     }
@@ -119,26 +118,25 @@ module loot_box::loot_box_tests {
         let mut config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let payment = mint_test_coin(&mut scenario, 100);
         let loot_box = loot_box::purchase_loot_box(&mut config, payment, ts::ctx(&mut scenario));
-        transfer::public_transfer(loot_box, PLAYER1);
+        sui::transfer::public_transfer(loot_box, PLAYER1);
         ts::return_shared(config);
         
         // Setup Randomness
         ts::next_tx(&mut scenario, @0x0);
-        random::create_for_testing(ts::ctx(&mut scenario));
+        sui::random::create_for_testing(ts::ctx(&mut scenario));
         ts::next_tx(&mut scenario, @0x0);
         let mut r = ts::take_shared<Random>(&scenario);
-        random::update_randomness_state_for_testing(
+        sui::random::update_randomness_state_for_testing(
             &mut r,
             0,
             b"test_seed",
             ts::ctx(&mut scenario)
         );
-        
         ts::return_shared(r);
         
         // 3. User opens box
         ts::next_tx(&mut scenario, PLAYER1);
-        let mut r = ts::take_shared<Random>(&scenario);
+        let r = ts::take_shared<Random>(&scenario);
         let config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let box = ts::take_from_sender<LootBox>(&scenario);
         
@@ -165,24 +163,18 @@ module loot_box::loot_box_tests {
         let mut scenario = ts::begin(ADMIN);
         setup_game(&mut scenario);
         
-        // Need to get an item first - simulate opening
-        // For unit test simplicity, we'll assume open_loot_box works
-        // or we could expose a test-only create_item function.
-        // Since we can't easily create a GameItem without going through the flow,
-        // we'll rely on the full flow.
-        
         ts::next_tx(&mut scenario, PLAYER1);
         let mut config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let payment = mint_test_coin(&mut scenario, 100);
         let loot_box = loot_box::purchase_loot_box(&mut config, payment, ts::ctx(&mut scenario));
-        transfer::public_transfer(loot_box, PLAYER1);
+        sui::transfer::public_transfer(loot_box, PLAYER1);
         ts::return_shared(config);
         
         ts::next_tx(&mut scenario, @0x0);
-        random::create_for_testing(ts::ctx(&mut scenario));
+        sui::random::create_for_testing(ts::ctx(&mut scenario));
         ts::next_tx(&mut scenario, @0x0);
         let mut r = ts::take_shared<Random>(&scenario);
-        random::update_randomness_state_for_testing(
+        sui::random::update_randomness_state_for_testing(
             &mut r,
             0,
             b"test_seed",
@@ -191,7 +183,7 @@ module loot_box::loot_box_tests {
         ts::return_shared(r);
         
         ts::next_tx(&mut scenario, PLAYER1);
-        let mut r = ts::take_shared<Random>(&scenario);
+        let r = ts::take_shared<Random>(&scenario);
         let config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let box = ts::take_from_sender<LootBox>(&scenario);
         loot_box::open_loot_box(&config, box, &r, ts::ctx(&mut scenario));
@@ -221,18 +213,18 @@ module loot_box::loot_box_tests {
         let mut config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let payment = mint_test_coin(&mut scenario, 100);
         let loot_box = loot_box::purchase_loot_box(&mut config, payment, ts::ctx(&mut scenario));
-        transfer::public_transfer(loot_box, PLAYER1);
+        sui::transfer::public_transfer(loot_box, PLAYER1);
         ts::return_shared(config);
         
         ts::next_tx(&mut scenario, @0x0);
-        random::create_for_testing(ts::ctx(&mut scenario));
+        sui::random::create_for_testing(ts::ctx(&mut scenario));
         ts::next_tx(&mut scenario, @0x0);
         let mut r = ts::take_shared<Random>(&scenario);
-        random::update_randomness_state_for_testing(&mut r, 0, b"seed", ts::ctx(&mut scenario));
+        sui::random::update_randomness_state_for_testing(&mut r, 0, b"seed", ts::ctx(&mut scenario));
         ts::return_shared(r);
         
         ts::next_tx(&mut scenario, PLAYER1);
-        let mut r = ts::take_shared<Random>(&scenario);
+        let r = ts::take_shared<Random>(&scenario);
         let config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let box = ts::take_from_sender<LootBox>(&scenario);
         loot_box::open_loot_box(&config, box, &r, ts::ctx(&mut scenario));
@@ -263,18 +255,18 @@ module loot_box::loot_box_tests {
         let mut config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let payment = mint_test_coin(&mut scenario, 100);
         let loot_box = loot_box::purchase_loot_box(&mut config, payment, ts::ctx(&mut scenario));
-        transfer::public_transfer(loot_box, PLAYER1);
+        sui::transfer::public_transfer(loot_box, PLAYER1);
         ts::return_shared(config);
         
         ts::next_tx(&mut scenario, @0x0);
-        random::create_for_testing(ts::ctx(&mut scenario));
+        sui::random::create_for_testing(ts::ctx(&mut scenario));
         ts::next_tx(&mut scenario, @0x0);
         let mut r = ts::take_shared<Random>(&scenario);
-        random::update_randomness_state_for_testing(&mut r, 0, b"seed", ts::ctx(&mut scenario));
+        sui::random::update_randomness_state_for_testing(&mut r, 0, b"seed", ts::ctx(&mut scenario));
         ts::return_shared(r);
         
         ts::next_tx(&mut scenario, PLAYER1);
-        let mut r = ts::take_shared<Random>(&scenario);
+        let r = ts::take_shared<Random>(&scenario);
         let config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let box = ts::take_from_sender<LootBox>(&scenario);
         loot_box::open_loot_box(&config, box, &r, ts::ctx(&mut scenario));
@@ -360,18 +352,18 @@ module loot_box::loot_box_tests {
         let mut config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let payment = mint_test_coin(&mut scenario, 100);
         let loot_box = loot_box::purchase_loot_box(&mut config, payment, ts::ctx(&mut scenario));
-        transfer::public_transfer(loot_box, PLAYER1);
+        sui::transfer::public_transfer(loot_box, PLAYER1);
         ts::return_shared(config);
         
         ts::next_tx(&mut scenario, @0x0);
-        random::create_for_testing(ts::ctx(&mut scenario));
+        sui::random::create_for_testing(ts::ctx(&mut scenario));
         ts::next_tx(&mut scenario, @0x0);
         let mut r = ts::take_shared<Random>(&scenario);
-        random::update_randomness_state_for_testing(&mut r, 0, b"seed", ts::ctx(&mut scenario));
+        sui::random::update_randomness_state_for_testing(&mut r, 0, b"seed", ts::ctx(&mut scenario));
         ts::return_shared(r);
         
         ts::next_tx(&mut scenario, PLAYER1);
-        let mut r = ts::take_shared<Random>(&scenario);
+        let r = ts::take_shared<Random>(&scenario);
         let config = ts::take_shared<GameConfig<SUI>>(&scenario);
         let box = ts::take_from_sender<LootBox>(&scenario);
         loot_box::open_loot_box(&config, box, &r, ts::ctx(&mut scenario));

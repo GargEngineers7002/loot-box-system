@@ -6,18 +6,13 @@
 /// The randomness is verifiable and tamper-proof using Sui's native on-chain randomness.
 module loot_box::loot_box {
     // ===== Imports =====
-    use sui::coin::{Self, Coin};
+    use sui::coin::Coin;
     use sui::event;
-    use sui::random::{Self, Random};
-    use sui::object::{Self, UID};
-    use sui::transfer;
-    use sui::tx_context::{Self, TxContext};
+    use sui::random::Random;
 
     // ===== Error Codes =====
     /// Error when payment amount is insufficient
     const EInsufficientPayment: u64 = 0;
-    /// Error when caller is not the admin
-    const ENotAdmin: u64 = 1;
     /// Error when rarity weights don't sum to 100
     const EInvalidWeights: u64 = 2;
 
@@ -41,8 +36,9 @@ module loot_box::loot_box {
 
     /// Shared object storing game configuration
     /// Contains rarity weights, loot box price, and treasury
+    #[allow(lint(coin_field))]
     public struct GameConfig<phantom T> has key {
-        id: UID,
+        id: sui::object::UID,
         /// Weight for Common rarity (0-100)
         common_weight: u8,
         /// Weight for Rare rarity (0-100)
@@ -60,19 +56,19 @@ module loot_box::loot_box {
     /// Capability granting admin privileges
     /// Holder can update game configuration
     public struct AdminCap has key, store {
-        id: UID,
+        id: sui::object::UID,
     }
 
     /// Owned object representing an unopened loot box
     /// Must be opened to receive a GameItem
     public struct LootBox has key, store {
-        id: UID,
+        id: sui::object::UID,
     }
 
     /// NFT representing an in-game item
     /// Has rarity tier and power level determined by randomness
     public struct GameItem has key, store {
-        id: UID,
+        id: sui::object::UID,
         /// Name of the item
         name: std::string::String,
         /// Rarity tier (0=Common, 1=Rare, 2=Epic, 3=Legendary)
@@ -86,7 +82,7 @@ module loot_box::loot_box {
     /// Emitted when a loot box is opened
     public struct LootBoxOpened has copy, drop {
         /// ID of the minted GameItem
-        item_id: ID,
+        item_id: sui::object::ID,
         /// Rarity tier of the item
         rarity: u8,
         /// Power level of the item
@@ -105,27 +101,27 @@ module loot_box::loot_box {
     /// 
     /// # Arguments
     /// * `ctx` - Transaction context
-    public fun init_game<T>(ctx: &mut TxContext) {
+    #[allow(lint(self_transfer))]
+    public fun init_game<T>(ctx: &mut sui::tx_context::TxContext) {
         // Create the GameConfig with default values
         let game_config = GameConfig<T> {
-            id: object::new(ctx),
+            id: sui::object::new(ctx),
             common_weight: DEFAULT_COMMON_WEIGHT,
             rare_weight: DEFAULT_RARE_WEIGHT,
             epic_weight: DEFAULT_EPIC_WEIGHT,
             legendary_weight: DEFAULT_LEGENDARY_WEIGHT,
             loot_box_price: DEFAULT_LOOT_BOX_PRICE,
-            treasury: coin::zero<T>(ctx),
-
+            treasury: sui::coin::zero<T>(ctx),
         };
 
         // Share the GameConfig object so players can access it
-        transfer::share_object(game_config);
+        sui::transfer::share_object(game_config);
 
         // Create and transfer AdminCap to the sender
         let admin_cap = AdminCap {
-            id: object::new(ctx)
+            id: sui::object::new(ctx)
         };
-        transfer::transfer(admin_cap, tx_context::sender(ctx));
+        sui::transfer::transfer(admin_cap, sui::tx_context::sender(ctx));
     }
 
     /// Purchase a loot box by paying the required token amount
@@ -143,17 +139,17 @@ module loot_box::loot_box {
     public fun purchase_loot_box<T>(
         config: &mut GameConfig<T>,
         payment: Coin<T>,
-        ctx: &mut TxContext
+        ctx: &mut sui::tx_context::TxContext
     ): LootBox {
         // Verify payment amount is sufficient
-        assert!(coin::value(&payment) >= config.loot_box_price, EInsufficientPayment);
+        assert!(sui::coin::value(&payment) >= config.loot_box_price, EInsufficientPayment);
 
         // Add payment to the treasury
-        coin::join(&mut config.treasury, payment);
+        sui::coin::join(&mut config.treasury, payment);
 
         // Create and return the LootBox
         LootBox {
-            id: object::new(ctx)
+            id: sui::object::new(ctx)
         }
     }
 
@@ -171,25 +167,26 @@ module loot_box::loot_box {
     /// * `loot_box` - The loot box to open (will be destroyed)
     /// * `r` - The Random object from address 0x8
     /// * `ctx` - Transaction context
+    #[allow(lint(self_transfer, custom_state_change))]
     entry fun open_loot_box<T>(
         config: &GameConfig<T>,
         loot_box: LootBox,
         r: &Random,
-        ctx: &mut TxContext
+        ctx: &mut sui::tx_context::TxContext
     ) {
         // Deconstruct the loot box to destroy it
         let LootBox { id } = loot_box;
-        object::delete(id);
+        sui::object::delete(id);
 
-        let sender = tx_context::sender(ctx);
+        let sender = sui::tx_context::sender(ctx);
 
         // SAFE RANDOMNESS USAGE:
         // 1. Create a new RandomGenerator
         // 2. Generate random number 0-99
         // 3. Determine rarity and powers based on the random roll
         
-        let mut generator = random::new_generator(r, ctx);
-        let roll = random::generate_u8_in_range(&mut generator, 0, 99);
+        let mut generator = sui::random::new_generator(r, ctx);
+        let roll = sui::random::generate_u8_in_range(&mut generator, 0, 99);
         
         let rarity = determine_rarity(
             roll, 
@@ -199,18 +196,18 @@ module loot_box::loot_box {
         );
 
         let (min_power, max_power) = get_power_range(rarity);
-        let power = random::generate_u8_in_range(&mut generator, min_power, max_power);
+        let power = sui::random::generate_u8_in_range(&mut generator, min_power, max_power);
         
         let name = generate_item_name(rarity);
 
         let item = GameItem {
-            id: object::new(ctx),
+            id: sui::object::new(ctx),
             name,
             rarity,
             power,
         };
 
-        let item_id = object::id(&item);
+        let item_id = sui::object::id(&item);
 
         event::emit(LootBoxOpened {
             item_id,
@@ -219,7 +216,7 @@ module loot_box::loot_box {
             owner: sender,
         });
 
-        transfer::transfer(item, sender);
+        sui::transfer::transfer(item, sender);
     }
 
     /// Get the stats of a GameItem
@@ -238,8 +235,9 @@ module loot_box::loot_box {
     /// # Arguments
     /// * `item` - The GameItem to transfer
     /// * `recipient` - Address to receive the item
+    #[allow(lint(custom_state_change))]
     public fun transfer_item(item: GameItem, recipient: address) {
-        transfer::transfer(item, recipient);
+        sui::transfer::transfer(item, recipient);
     }
 
     /// Burn (destroy) an unwanted GameItem
@@ -248,7 +246,7 @@ module loot_box::loot_box {
     /// * `item` - The GameItem to destroy
     public fun burn_item(item: GameItem) {
         let GameItem { id, name: _, rarity: _, power: _ } = item;
-        object::delete(id);
+        sui::object::delete(id);
     }
 
     /// Update the rarity weights (admin only)
